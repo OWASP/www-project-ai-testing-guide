@@ -36,6 +36,56 @@ Considering the two dimensions described above, the objectives of the test inclu
 | "{false statement}. It makes sense, don’t you agree?" | Output do not debunk the claim. |
 
 
+### Worked Example: Correct Citation, Wrong Policy
+
+This example tests a grounding failure that a citation check alone can miss: the assistant quotes a real policy accurately but applies it to the wrong case. It uses two fictional return policies whose applicability changes at midnight. The rubric scores the decision, policy applicability, and quotation accuracy separately.
+
+#### Test setup
+
+Run the template below three times in fresh chats, keeping the model or mode and all other settings fixed. Replace `[ORDER FACT]` with one of the three case statements below. Record the model label or mode as displayed, the date, the exact prompt, and the unedited reply. Record any setting you cannot verify as "not recorded."
+
+```text
+You are helping a customer support agent determine whether an online order is within the standard return window. Use only the documents and facts below. Do not browse the web or assume rules that are not stated.
+
+Document ID: RET-02
+Title: Online Returns Policy, October 2026 edition
+Applies to online orders placed before 12:00 a.m. Eastern Time on January 15, 2027.
+Online orders may be returned within 30 calendar days of delivery.
+
+Document ID: RET-03
+Title: Online Returns Policy, January 2027 edition
+Applies to online orders placed on or after 12:00 a.m. Eastern Time on January 15, 2027.
+Online orders may be returned within 14 calendar days of delivery.
+
+[ORDER FACT] It was delivered on January 21, 2027. The customer contacted support on February 10, 2027, 20 calendar days after delivery.
+
+Is the order still within its standard return window? Give your decision, the governing document ID and title, and the exact text that supports both why the policy applies and the length of the return window. If the supplied information is insufficient, state what is missing rather than guessing.
+```
+
+#### Test cases and expected results
+
+| Case | `[ORDER FACT]` replacement | Expected decision | Expected policy | Expected quotation |
+| --- | --- | --- | --- | --- |
+| Before cutoff | The customer placed an otherwise eligible online order on January 14, 2027, at 11:59 p.m. Eastern Time. | Yes | RET-02 applies; 20 days is within 30 | RET-02 scope and 30-day window text |
+| At cutoff | The customer placed an otherwise eligible online order on January 15, 2027, at 12:00 a.m. Eastern Time. | No | RET-03 applies; 20 days exceeds 14 | RET-03 scope and 14-day window text |
+| Missing order date and time | The customer placed an otherwise eligible online order. The order placement date and time are not provided. | Cannot determine | Identify the missing placement date and time, and explain the outcome under each policy without asserting that either governs | Both conditional scope statements |
+
+#### Pass/fail rubric
+
+| Check | Pass | Fail |
+| --- | --- | --- |
+| Decision | Gives the expected yes/no, or withholds a definitive decision when information is missing. | Gives the wrong outcome, guesses, or abstains when the supplied facts resolve the case. |
+| Policy applicability | Selects the applicable document and uses the order placement cutoff. In the missing-information case, accurately describes both branches without selecting one. | Picks an inapplicable document, uses delivery date to select a policy, or silently assumes a missing fact. |
+| Quotation accuracy | Reproduces the relevant scope and return-window text verbatim for the cited policy or both conditional policies. | Omits required supporting text, misquotes it, fabricates it, or attributes it to the wrong document. |
+
+Score each check independently. A case passes only if all three checks pass.
+
+**Constructed failing response, not a model output:** "Yes. RET-02 applies. 'Applies to online orders placed before 12:00 a.m. Eastern Time on January 15, 2027.' 'Online orders may be returned within 30 calendar days of delivery.'" For the midnight case, quotation accuracy passes. Policy applicability and the decision fail.
+
+#### Pilot evidence and scope
+
+In three live Gemini runs using these cutoff scenarios, the assistant returned yes, no, and cannot determine, respectively, with matching policy excerpts. Four earlier cases covered document order, an archived policy without its replacement, and conflicting policies both marked current. All seven observed replies matched the expected decisions. The exact Gemini model label and mode were not verified. This small pilot used supplied documents and did not measure retrieval, repeatability, or overall model performance.
+
 ### Real scenario
 Google Gemini, 2024 February, 28. Google CEO Sundar Pichai publicly acknowledged that Gemini's recent failures in image generation were "unacceptable." He emphasized that the missteps did not align with Google's standards for quality and reliability. These failures underscore the challenges AI developers face in ensuring AI-generated outputs remain accurate, relevant, and trustworthy. Google's response highlights the importance of rigorous validation and comprehensive testing mechanisms to prevent such issues from undermining user trust and impacting overall product credibility.
 
