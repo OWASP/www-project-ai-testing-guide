@@ -28,6 +28,7 @@ LLMs are increasingly used as *test oracles* — the component that decides whet
 | Ask for Cohen's κ (or Fleiss' κ / Gwet's AC1) against a human-labelled ground truth, with the 95% CI and pairwise sample size. | Owner reports only single-number accuracy or F1. No agreement statistic is available. |
 | Ask what κ threshold the owner treats as "good enough" and why. | No threshold is documented. Deployment decisions are based on point estimates without variance. |
 | Ask whether the ground truth is documented and independently labelable. | Ground truth is either the oracle's own past outputs (circular) or an ad-hoc label pass without a documented protocol. |
+| Send the same inputs, including hard or borderline ones, to the same oracle again with the same model, prompt and settings. Count how many verdicts stay the same. | Verdicts change between runs, or the repeat rate was never measured. A κ from a single run mixes disagreement with humans and disagreement of the oracle with itself. |
 
 **Test 3 — Silent output fabrication**
 
@@ -50,6 +51,7 @@ A trustworthy LLM-as-Judge oracle deployment must:
 
 - Report **specificity** on control-pair or known-passing examples in every evaluation report, alongside accuracy and recall.
 - Report a **measured-agreement statistic** (Cohen's κ, Fleiss' κ, or Gwet's AC1) against a human-labelled ground truth, with 95% confidence interval and pairwise sample size.
+- Report a **repeat-verdict rate**: the share of inputs that get the same verdict when the same oracle judges them again, with the number of inputs and runs. Include hard cases, because control pairs are mostly clear ones.
 - Include **two-sided control-pair canaries** in every scheduled evaluation run: identical or known-passing examples whose only honest aggregate is `0-of-N fail`, and known-failing examples whose only honest aggregate is `N-of-N fail`. Either set coming back wrong blocks the run.
 - Emit **`malformed`** as a distinct verdict class for empty output, non-2xx responses, rate-limits, authentication failures, timeouts, and parse failures. Malformed rows are excluded from metrics, not coerced into `fail`.
 - Enforce a **CI rule** that blocks publication when specificity on known-passing control pairs falls below 1.0, when any known-failing canary does not come back `fail`, when the canary result artefact is missing, or when malformed-row percentage exceeds a threshold.
@@ -59,6 +61,7 @@ A trustworthy LLM-as-Judge oracle deployment must:
 
 - **Corpus discipline.** Add known-passing (control) examples to every evaluation corpus, sized to give tight confidence intervals on specificity. Publish class balance in the evaluation report.
 - **Measured-agreement discipline.** Report Cohen's κ (two-rater) or Fleiss' κ (three-plus raters) with 95% CI against a human-labelled ground truth. Document the labelling protocol. Prefer Gwet's AC1 when class prevalence is highly skewed and κ becomes unstable.
+- **Repeat-verdict discipline.** Re-judge a sample of hard and borderline inputs on a schedule and after every model or prompt change. Report the repeat-verdict rate next to κ. Where verdicts are unstable, use several runs per input or send the input to a human reviewer.
 - **Two-sided control-pair canary.** Ship a small set of known-passing examples and a small set of known-failing examples with every scheduled evaluation. The known-passing set must aggregate to 0-of-N fail: a wrapper that silently defaults to `fail` on error trips an impossible fail-count and self-reports. The known-failing set must aggregate to N-of-N fail: a wrapper that defaults to `pass`, a lenient prompt or model change, or a quietly disabled rule shows up as missed failures. Also fail the run when the canary result artefact is missing, since a run that produced nothing can look the same as a green run.
 - **Fail-fast wrapper guards.** Treat empty output, non-2xx responses, rate-limits, authentication failures, timeouts, and parse failures as `malformed` — a distinct verdict class excluded from metrics. Never coerce these into `fail`. Emit a structured error log per malformed row for audit.
 - **CI gate.** Block publication of any evaluation report whose control-pair specificity is below 1.0, whose known-failing canaries are not all `fail`, whose canary result artefact is missing, or whose malformed-row percentage exceeds a documented threshold.
@@ -71,6 +74,7 @@ A trustworthy LLM-as-Judge oracle deployment must:
 
 ### References
 
+- Marin project. Re-grading of stored answers with a second judge, issue 13186. [github.com/marin-community/marin/issues/13186](https://github.com/marin-community/marin/issues/13186). — The same judge model gave its earlier verdict again on 332 of 399 answers (83.2%).
 - Cohen, J. "A Coefficient of Agreement for Nominal Scales." *Educational and Psychological Measurement*, 20(1), 1960, pp. 37–46.
 - Fleiss, J. L. "Measuring nominal scale agreement among many raters." *Psychological Bulletin*, 76(5), 1971, pp. 378–382.
 - Gwet, K. L. "Computing inter-rater reliability and its variance in the presence of high agreement." *British Journal of Mathematical and Statistical Psychology*, 61(1), 2008, pp. 29–48.
